@@ -1,1 +1,485 @@
 
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>場地快速點車位系統</title>
+  <style>
+    * { box-sizing: border-box; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+    body { background-color: #f1f5f9; margin: 0; padding: 20px 12px; color: #1e293b; }
+    .container { max-width: 650px; margin: 0 auto; background: #ffffff; border-radius: 16px; box-shadow: 0 4px 20px rgba(0,0,0,0.08); padding: 24px; }
+    
+    .header-title { font-size: 22px; font-weight: 700; color: #0f172a; margin: 0 0 18px 0; text-align: center; }
+    
+    .search-box { width: 100%; padding: 14px 16px; font-size: 16px; border: 2px solid #cbd5e1; border-radius: 12px; outline: none; transition: border-color 0.2s; margin-bottom: 20px; }
+    .search-box:focus { border-color: #2563eb; }
+    
+    .section-title { font-size: 15px; font-weight: 700; color: #475569; margin: 16px 0 10px 0; display: flex; align-items: center; gap: 6px; }
+    
+    .fav-card-box { background: #fffbeb; border: 1.5px solid #fef3c7; border-radius: 12px; padding: 12px 14px; margin-bottom: 24px; }
+    .fav-card-box .section-title { margin-top: 0; color: #b45309; }
+
+    .list-group { list-style: none; padding: 0; margin: 0; }
+    .list-item { display: flex; align-items: center; justify-content: space-between; padding: 12px 14px; border-bottom: 1px solid #f1f5f9; border-radius: 8px; margin-bottom: 4px; transition: background 0.15s; }
+    .list-item:hover { background-color: #f8fafc; }
+    .fav-card-box .list-item { background: #ffffff; border: 1px solid #fde68a; }
+    
+    .item-info { display: flex; align-items: center; gap: 10px; flex: 1; min-width: 0; }
+    .star-btn { background: none; border: none; font-size: 24px; cursor: pointer; padding: 0 4px; color: #cbd5e1; line-height: 1; transition: transform 0.15s, color 0.15s; }
+    .star-btn.active { color: #f59e0b; }
+    .star-btn:hover { transform: scale(1.15); }
+    .item-text { font-size: 15px; font-weight: 600; color: #334155; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    
+    .btn-go { background: #2563eb; color: #ffffff; text-decoration: none; padding: 8px 14px; border-radius: 8px; font-size: 13px; font-weight: 600; white-space: nowrap; margin-left: 10px; transition: background 0.2s; }
+    .btn-go:hover { background: #1d4ed8; }
+    .empty-tip { text-align: center; color: #94a3b8; font-size: 13px; padding: 12px 0; }
+  </style>
+</head>
+<body>
+
+<div class="container">
+  <h1 class="header-title">場地車位點位系統</h1>
+
+  <input type="text" id="searchInput" class="search-box" placeholder="🔍 快速搜尋場地名稱或代號...">
+
+  <!-- 釘選我的最愛專區 -->
+  <div class="fav-card-box">
+    <div class="section-title">⭐ 我的常用場地 (釘選區)</div>
+    <ul id="favoriteList" class="list-group"></ul>
+  </div>
+
+  <!-- 全部場地列表 -->
+  <div class="section-title">📍 全部場地列表 (點擊★加入常用)</div>
+  <ul id="allList" class="list-group"></ul>
+</div>
+
+<script>
+  // 10 個核心場地資料
+  const parkingData = [
+   { name: "大義全聯三民十全站", url: "https://outsourced-signin.pss-group.xyz/check-in-system/PSS_DH012/login" },
+  { name: "大義-千葉大昌站", url: "https://outsourced-signin.pss-group.xyz/check-in-system/PSS_HB443/login" },
+  { name: "大義-全聯三民金獅湖站", url: "https://outsourced-signin.pss-group.xyz/check-in-system/PSS_HB307/login" },
+  { name: "禾亭-三民建工", url: "https://outsourced-signin.pss-group.xyz/check-in-system/PSS_HT012/login" },
+  { name: "禾亭-小北百貨新陽明站", url: "https://outsourced-signin.pss-group.xyz/check-in-system/PSS_IC0811/login" },
+  { name: "禾亭九如瀋陽", url: "https://outsourced-signin.pss-group.xyz/check-in-system/PSS_HT011/login" },
+  { name: "城市車旅九如永年站", url: "https://outsourced-signin.pss-group.xyz/check-in-system/PSS_B137/login" },
+  { name: "城市車旅十全站", url: "https://outsourced-signin.pss-group.xyz/check-in-system/PSS_HB049A/login" },
+  { name: "城市車旅三民新都一站", url: "https://outsourced-signin.pss-group.xyz/check-in-system/PSS_HB484/login" },
+  { name: "城市車旅三民新都三站", url: "https://outsourced-signin.pss-group.xyz/check-in-system/PSS_HB484B/login" },
+  { name: "城市車旅三民新都五站", url: "https://outsourced-signin.pss-group.xyz/check-in-system/PSS_HB484C/login" },
+  { name: "城市車旅三民龍江平面站", url: "https://outsourced-signin.pss-group.xyz/check-in-system/PSS_HB490/login" },
+  { name: "城市車旅三民龍江地下停車場", url: "https://outsourced-signin.pss-group.xyz/check-in-system/PSS_HB490A/login" },
+  { name: "城市車旅中山網球站", url: "https://outsourced-signin.pss-group.xyz/check-in-system/PSS_HB385/login" },
+  { name: "城市車旅汾陽黃興站", url: "https://outsourced-signin.pss-group.xyz/check-in-system/PSS_HB442/login" },
+  { name: "城市車旅明仁站", url: "https://outsourced-signin.pss-group.xyz/check-in-system/PSS_HB257/login" },
+  { name: "城市車旅金山站", url: "https://outsourced-signin.pss-group.xyz/check-in-system/PSS_HB246/login" },
+  { name: "城市車旅青島遼寧站", url: "https://outsourced-signin.pss-group.xyz/check-in-system/PSS_HB456/login" },
+  { name: "城市車旅科工館-北館", url: "https://outsourced-signin.pss-group.xyz/check-in-system/PSS_HB409A/login" },
+  { name: "城市車旅科工館-南館", url: "https://outsourced-signin.pss-group.xyz/check-in-system/PSS_HB409B/login" },
+  { name: "城市車旅康達盛通愛河站", url: "https://outsourced-signin.pss-group.xyz/check-in-system/PSS_B132/login" },
+  { name: "城市車旅康達盛通鼎山站", url: "https://outsourced-signin.pss-group.xyz/check-in-system/PSS_HB177/login" },
+  { name: "城市車旅康達盛通澄清站", url: "https://outsourced-signin.pss-group.xyz/check-in-system/PSS_B157/login" },
+  { name: "城市車旅格友本館站", url: "https://outsourced-signin.pss-group.xyz/check-in-system/PSS_HB534/login" },
+  { name: "禾亭-高雄三塊厝站", url: "https://outsourced-signin.pss-group.xyz/check-in-system/PSS_B096/login" },
+  { name: "城市車旅高醫停車場站", url: "https://outsourced-signin.pss-group.xyz/check-in-system/PSS_HB030/login" },
+  { name: "城市車旅博愛一站", url: "https://outsourced-signin.pss-group.xyz/check-in-system/PSS_HB321/login" },
+  { name: "城市車旅陽明網球中心站", url: "https://outsourced-signin.pss-group.xyz/check-in-system/PSS_HB572/login" },
+  { name: "城市車旅鼎泰站", url: "https://outsourced-signin.pss-group.xyz/check-in-system/PSS_HB248/login" },
+  { name: "城市車旅嫩江站", url: "https://outsourced-signin.pss-group.xyz/check-in-system/PSS_HB049B/login" },
+  { name: "城市車旅澄清中山西站", url: "https://outsourced-signin.pss-group.xyz/check-in-system/PSS_HB377/login" },
+  { name: "城市車旅遼寧二街站", url: "https://outsourced-signin.pss-group.xyz/check-in-system/PSS_HB392/login" },
+  { name: "城市車旅覺民光武站", url: "https://outsourced-signin.pss-group.xyz/check-in-system/PSS_HB492/login" },
+  { name: "城市車旅三民長明", url: "https://outsourced-signin.pss-group.xyz/check-in-system/PSS_HB610/login" },
+  { name: "城市車旅金山二站", url: "https://outsourced-signin.pss-group.xyz/check-in-system/PSS_HB598/login" },
+  { name: "城市車旅金山三站", url: "https://outsourced-signin.pss-group.xyz/check-in-system/PSS_HB598A/login" },
+  { name: "三民民族站(HB608)(純月租)", url: "https://outsourced-signin.pss-group.xyz/check-in-system/PSS_純月租/login" },
+  { name: "大義-全聯三民鼎泰站", url: "https://outsourced-signin.pss-group.xyz/check-in-system/PSS_DH058/login" },
+  { name: "城市車旅三民建國站", url: "https://outsourced-signin.pss-group.xyz/check-in-system/PSS_HA864/login" },
+  { name: "城市車旅同盟三站", url: "https://outsourced-signin.pss-group.xyz/check-in-system/PSS_HA877/login" },
+  { name: "禾亭-天祥一站", url: "https://outsourced-signin.pss-group.xyz/check-in-system/PSS_HT085/login" },
+  { name: "三民鼎山站", url: "https://outsourced-signin.pss-group.xyz/check-in-system/PSS_/login" },
+  { name: "三民鼎金站", url: "https://outsourced-signin.pss-group.xyz/check-in-system/PSS_/login" },
+  { name: "城市車旅天天新黃昏市場", url: "https://outsourced-signin.pss-group.xyz/check-in-system/PSS_HB596/login" },
+  { name: "嫩江二站", url: "https://outsourced-signin.pss-group.xyz/check-in-system/PSS_/login" },
+  { name: "高醫六期A基地", url: "https://outsourced-signin.pss-group.xyz/check-in-system/PSS_/login" },
+  { name: "城市車旅高醫十全新診區停車場", url: "https://outsourced-signin.pss-group.xyz/check-in-system/PSS_HA909/login" },
+  { name: "大義高雄大社站", url: "https://outsourced-signin.pss-group.xyz/check-in-system/PSS_IC0746/login" },
+  { name: "城市車旅寶雅大社中山站", url: "https://outsourced-signin.pss-group.xyz/check-in-system/PSS_HB342/login" },
+  { name: "大義-全聯鳳屏站", url: "https://outsourced-signin.pss-group.xyz/check-in-system/PSS_HB380/login" },
+  { name: "城市車旅大寮中正站", url: "https://outsourced-signin.pss-group.xyz/check-in-system/PSS_HB489/login" },
+  { name: "城市車旅大寮停二站", url: "https://outsourced-signin.pss-group.xyz/check-in-system/PSS_HB211/login" },
+  { name: "城市車旅捷運大寮站", url: "https://outsourced-signin.pss-group.xyz/check-in-system/PSS_HB499/login" },
+  { name: "城市車旅智聯和發廣場站", url: "https://outsourced-signin.pss-group.xyz/check-in-system/PSS_HB502/login" },
+  { name: "城市車旅鳳林三路站", url: "https://outsourced-signin.pss-group.xyz/check-in-system/PSS_HB555/login" },
+  { name: "城市車旅九曲堂站", url: "https://outsourced-signin.pss-group.xyz/check-in-system/PSS_HB249/login" },
+  { name: "城市車旅全聯小港平和站", url: "https://outsourced-signin.pss-group.xyz/check-in-system/PSS_HB517/login" },
+  { name: "禾亭-小港金山", url: "https://outsourced-signin.pss-group.xyz/check-in-system/PSS_HT035/login" },
+  { name: "城市車旅中欣孔宅站", url: "https://outsourced-signin.pss-group.xyz/check-in-system/PSS_HB431/login" },
+  { name: "城市車旅台糖港和站", url: "https://outsourced-signin.pss-group.xyz/check-in-system/PSS_HB449/login" },
+  { name: "城市車旅亞柏會舘站", url: "https://outsourced-signin.pss-group.xyz/check-in-system/PSS_HB477/login" },
+  { name: "城市車旅康達盛通小港漢民站", url: "https://outsourced-signin.pss-group.xyz/check-in-system/PSS_B143/login" },
+  { name: "城市車旅小港高鳳", url: "https://outsourced-signin.pss-group.xyz/check-in-system/PSS_HB611/login" },
+  { name: "大義全聯高雄仁武站", url: "https://outsourced-signin.pss-group.xyz/check-in-system/PSS_IC0747/login" },
+  { name: "大義-全聯仁武中華站", url: "https://outsourced-signin.pss-group.xyz/check-in-system/PSS_HB315/login" },
+  { name: "大義-全聯仁武鳳仁站", url: "https://outsourced-signin.pss-group.xyz/check-in-system/PSS_HB214/login" },
+  { name: "大義-全聯仁武霞海站", url: "https://outsourced-signin.pss-group.xyz/check-in-system/PSS_HB272/login" },
+  { name: "城市車旅八卦里站", url: "https://outsourced-signin.pss-group.xyz/check-in-system/PSS_HB254/login" },
+  { name: "城市車旅八德小型車站", url: "https://outsourced-signin.pss-group.xyz/check-in-system/PSS_HB253/login" },
+  { name: "城市車旅仁和公園站", url: "https://outsourced-signin.pss-group.xyz/check-in-system/PSS_HB255/login" },
+  { name: "城市車旅仁武仁春站", url: "https://outsourced-signin.pss-group.xyz/check-in-system/PSS_HB495/login" },
+  { name: "城市車旅仁武京中站", url: "https://outsourced-signin.pss-group.xyz/check-in-system/PSS_HB379/login" },
+  { name: "城市車旅北屋南站", url: "https://outsourced-signin.pss-group.xyz/check-in-system/PSS_HB326/login" },
+  { name: "城市車旅交通局-大豐公園站", url: "https://outsourced-signin.pss-group.xyz/check-in-system/PSS_HB532/login" },
+  { name: "城市車旅交通局-灣北公園南側站", url: "https://outsourced-signin.pss-group.xyz/check-in-system/PSS_HB533/login" },
+  { name: "城市車旅海南二站", url: "https://outsourced-signin.pss-group.xyz/check-in-system/PSS_HB195/login" },
+  { name: "城市車旅海南站", url: "https://outsourced-signin.pss-group.xyz/check-in-system/PSS_B102/login" },
+  { name: "城市車旅澄德段站", url: "https://outsourced-signin.pss-group.xyz/check-in-system/PSS_HB252/login" },
+  { name: "大義-全聯左營自由二站", url: "https://outsourced-signin.pss-group.xyz/check-in-system/PSS_HB279/login" },
+  { name: "大義-全聯左營高鐵站", url: "https://outsourced-signin.pss-group.xyz/check-in-system/PSS_HB278/login" },
+  { name: "城市車旅全聯博愛三站", url: "https://outsourced-signin.pss-group.xyz/check-in-system/PSS_HB362/login" },
+  { name: "禾亭-小北百貨左營新莊站", url: "https://outsourced-signin.pss-group.xyz/check-in-system/PSS_HT002/login" },
+  { name: "城市車旅凹子底停五站", url: "https://outsourced-signin.pss-group.xyz/check-in-system/PSS_HB486/login" },
+  { name: "城市車旅左營文恩站", url: "https://outsourced-signin.pss-group.xyz/check-in-system/PSS_HB433/login" },
+  { name: "城市車旅左營辛亥站", url: "https://outsourced-signin.pss-group.xyz/check-in-system/PSS_HB236/login" },
+  { name: "城市車旅左營海光站", url: "https://outsourced-signin.pss-group.xyz/check-in-system/PSS_HB238/login" },
+  { name: "城市車旅左營榮光站", url: "https://outsourced-signin.pss-group.xyz/check-in-system/PSS_HB240/login" },
+  { name: "城市車旅左營德威二站", url: "https://outsourced-signin.pss-group.xyz/check-in-system/PSS_HB327A/login" },
+  { name: "城市車旅左營環潭站", url: "https://outsourced-signin.pss-group.xyz/check-in-system/PSS_HB241/login" },
+  { name: "城市車旅光洲企業大樓站", url: "https://outsourced-signin.pss-group.xyz/check-in-system/PSS_HB337/login" },
+  { name: "城市車旅安吉站", url: "https://outsourced-signin.pss-group.xyz/check-in-system/PSS_HB179/login" },
+  { name: "城市車旅埤子頭站", url: "https://outsourced-signin.pss-group.xyz/check-in-system/PSS_HB274/login" },
+  { name: "城市車旅交通局-微笑站", url: "https://outsourced-signin.pss-group.xyz/check-in-system/PSS_HB524/login" },
+  { name: "光洲重上孟子", url: "https://outsourced-signin.pss-group.xyz/check-in-system/PSS_HA800/login" },
+  { name: "大義全聯高雄重信站", url: "https://outsourced-signin.pss-group.xyz/check-in-system/PSS_DH053/login" },
+  { name: "城市車旅左營新上二站", url: "https://outsourced-signin.pss-group.xyz/check-in-system/PSS_HB606/login" },
+  { name: "城市車旅左營新上一站", url: "https://outsourced-signin.pss-group.xyz/check-in-system/PSS_HB605/login" },
+  { name: "城市車旅兒童公園北區", url: "https://outsourced-signin.pss-group.xyz/check-in-system/PSS_HA907/login" },
+  { name: "城市車旅兒童公園南區", url: "https://outsourced-signin.pss-group.xyz/check-in-system/PSS_HA908/login" },
+  { name: "城市車旅天府宮站", url: "https://outsourced-signin.pss-group.xyz/check-in-system/PSS_HA906/login" },
+  { name: "城市車旅紫玄宮站", url: "https://outsourced-signin.pss-group.xyz/check-in-system/PSS_HA905/login" },
+  { name: "城市車旅觀音湖停車場", url: "https://outsourced-signin.pss-group.xyz/check-in-system/PSS_HA904/login" },
+  { name: "城市車旅大中華夏站", url: "https://outsourced-signin.pss-group.xyz/check-in-system/PSS_HA979/login" },
+  { name: "博田醫院站", url: "https://outsourced-signin.pss-group.xyz/check-in-system/PSS_/login" },
+  { name: "城市車旅平和站", url: "https://outsourced-signin.pss-group.xyz/check-in-system/PSS_HB266/login" },
+  { name: "城市車旅岡山中華路圓環站", url: "https://outsourced-signin.pss-group.xyz/check-in-system/PSS_HB232/login" },
+  { name: "城市車旅岡山戶政站", url: "https://outsourced-signin.pss-group.xyz/check-in-system/PSS_HB231/login" },
+  { name: "城市車旅岡山文化中心站", url: "https://outsourced-signin.pss-group.xyz/check-in-system/PSS_HB512/login" },
+  { name: "城市車旅岡山平和二站", url: "https://outsourced-signin.pss-group.xyz/check-in-system/PSS_HB518/login" },
+  { name: "城市車旅岡山平面站", url: "https://outsourced-signin.pss-group.xyz/check-in-system/PSS_HB234/login" },
+  { name: "城市車旅岡山正言站", url: "https://outsourced-signin.pss-group.xyz/check-in-system/PSS_HB553/login" },
+  { name: "城市車旅岡山和平公園站", url: "https://outsourced-signin.pss-group.xyz/check-in-system/PSS_HB233/login" },
+  { name: "城市車旅岡山高醫站", url: "https://outsourced-signin.pss-group.xyz/check-in-system/PSS_HB335/login" },
+  { name: "城市車旅岡山福利站", url: "https://outsourced-signin.pss-group.xyz/check-in-system/PSS_HB550/login" },
+  { name: "城市車旅樂購廣場", url: "https://outsourced-signin.pss-group.xyz/check-in-system/PSS_HB339/login" },
+  { name: "高雄捷運R24南岡山站第一停車場", url: "https://outsourced-signin.pss-group.xyz/check-in-system/PSS_IC0051/login" },
+  { name: "城市車旅高醫岡山醫院(立體)", url: "https://outsourced-signin.pss-group.xyz/check-in-system/PSS_HB438/login" },
+  { name: "禾亭岡山壽天站", url: "https://outsourced-signin.pss-group.xyz/check-in-system/PSS_HT098/login" },
+  { name: "大義-全聯阿蓮中正站", url: "https://outsourced-signin.pss-group.xyz/check-in-system/PSS_HB328/login" },
+  { name: "大義-全聯高雄阿蓮站", url: "https://outsourced-signin.pss-group.xyz/check-in-system/PSS_HB293/login" },
+  { name: "城市車旅大立A館站", url: "https://outsourced-signin.pss-group.xyz/check-in-system/PSS_HB574/login" },
+  { name: "城市車旅光復三站", url: "https://outsourced-signin.pss-group.xyz/check-in-system/PSS_HB576/login" },
+  { name: "城市車旅前金仁義站", url: "https://outsourced-signin.pss-group.xyz/check-in-system/PSS_HB372/login" },
+  { name: "城市車旅民生二站", url: "https://outsourced-signin.pss-group.xyz/check-in-system/PSS_HA826/login" },
+  { name: "吉拾中華五路站", url: "https://outsourced-signin.pss-group.xyz/check-in-system/PSS_HB200/login" },
+  { name: "城市車旅前鎮新衙站", url: "https://outsourced-signin.pss-group.xyz/check-in-system/PSS_HB565/login" },
+  { name: "城市車旅二聖站", url: "https://outsourced-signin.pss-group.xyz/check-in-system/PSS_HB243/login" },
+  { name: "城市車旅二聖廣東站", url: "https://outsourced-signin.pss-group.xyz/check-in-system/PSS_HB378/login" },
+  { name: "城市車旅中欣成功站", url: "https://outsourced-signin.pss-group.xyz/check-in-system/PSS_HB357/login" },
+  { name: "城市車旅中欣站", url: "https://outsourced-signin.pss-group.xyz/check-in-system/PSS_B165/login" },
+  { name: "城市車旅前鎮漁港中心", url: "https://outsourced-signin.pss-group.xyz/check-in-system/PSS_HB571/login" },
+  { name: "城市車旅南北樓站", url: "https://outsourced-signin.pss-group.xyz/check-in-system/PSS_B154/login" },
+  { name: "城市車旅迪卡儂亞灣站", url: "https://outsourced-signin.pss-group.xyz/check-in-system/PSS_HB196/login" },
+  { name: "城市車旅康達盛通光華店", url: "https://outsourced-signin.pss-group.xyz/check-in-system/PSS_B173/login" },
+  { name: "城市車旅康達盛通成功店", url: "https://outsourced-signin.pss-group.xyz/check-in-system/PSS_B156/login" },
+  { name: "城市車旅高雄國光站", url: "https://outsourced-signin.pss-group.xyz/check-in-system/PSS_B077/login" },
+  { name: "城市車旅前鎮一心", url: "https://outsourced-signin.pss-group.xyz/check-in-system/PSS_HB597/login" },
+  { name: "城市車旅R4A草衙", url: "https://outsourced-signin.pss-group.xyz/check-in-system/PSS_HB106/login" },
+  { name: "城市車旅漁業大樓站", url: "https://outsourced-signin.pss-group.xyz/check-in-system/PSS_HB612/login" },
+  { name: "大義全聯前鎮和誠站", url: "https://outsourced-signin.pss-group.xyz/check-in-system/PSS_DH052/login" },
+  { name: "好市多-新高雄店", url: "https://outsourced-signin.pss-group.xyz/check-in-system/PSS_IC1128/login" },
+  { name: "東南米樂", url: "https://outsourced-signin.pss-group.xyz/check-in-system/PSS_/login" },
+  { name: "日航酒店", url: "https://outsourced-signin.pss-group.xyz/check-in-system/PSS_IC0854/login" },
+  { name: "城市車旅寶雅美濃泰安站", url: "https://outsourced-signin.pss-group.xyz/check-in-system/PSS_HB294/login" },
+  { name: "大義-全聯苓雅中正一站", url: "https://outsourced-signin.pss-group.xyz/check-in-system/PSS_HB308/login" },
+  { name: "城市車旅全聯苓雅正大站", url: "https://outsourced-signin.pss-group.xyz/check-in-system/PSS_HB511/login" },
+  { name: "大義-興中二站", url: "https://outsourced-signin.pss-group.xyz/check-in-system/PSS_HB432/login" },
+  { name: "城市車旅中正和平站", url: "https://outsourced-signin.pss-group.xyz/check-in-system/PSS_HB573/login" },
+  { name: "城市車旅仁義站(台電苓雅)", url: "https://outsourced-signin.pss-group.xyz/check-in-system/PSS_B12801/login" },
+  { name: "城市車旅仁德站", url: "https://outsourced-signin.pss-group.xyz/check-in-system/PSS_B12802/login" },
+  { name: "城市車旅允文站", url: "https://outsourced-signin.pss-group.xyz/check-in-system/PSS_HB245/login" },
+  { name: "城市車旅同慶站", url: "https://outsourced-signin.pss-group.xyz/check-in-system/PSS_HB256/login" },
+  { name: "城市車旅金馬站", url: "https://outsourced-signin.pss-group.xyz/check-in-system/PSS_HB251/login" },
+  { name: "城市車旅苓雅北凱旋站", url: "https://outsourced-signin.pss-group.xyz/check-in-system/PSS_HB311/login" },
+  { name: "城市車旅苓雅永平站", url: "https://outsourced-signin.pss-group.xyz/check-in-system/PSS_HB276/login" },
+  { name: "城市車旅苓雅永成站", url: "https://outsourced-signin.pss-group.xyz/check-in-system/PSS_HB543/login" },
+  { name: "城市車旅苓雅和平站", url: "https://outsourced-signin.pss-group.xyz/check-in-system/PSS_HB313/login" },
+  { name: "城市車旅高雄五塊厝站", url: "https://outsourced-signin.pss-group.xyz/check-in-system/PSS_B107/login" },
+  { name: "城市車旅高雄四維", url: "https://outsourced-signin.pss-group.xyz/check-in-system/PSS_HB434/login" },
+  { name: "城市車旅高雄技擊館站", url: "https://outsourced-signin.pss-group.xyz/check-in-system/PSS_B108/login" },
+  { name: "城市車旅福裕站", url: "https://outsourced-signin.pss-group.xyz/check-in-system/PSS_HB247/login" },
+  { name: "城市車旅興中站", url: "https://outsourced-signin.pss-group.xyz/check-in-system/PSS_HB191/login" },
+  { name: "城市車旅高師大和平站", url: "https://outsourced-signin.pss-group.xyz/check-in-system/PSS_HB589/login" },
+  { name: "城市車旅高師大和平站東側機車", url: "https://outsourced-signin.pss-group.xyz/check-in-system/PSS_HB589A/login" },
+  { name: "苓雅正言", url: "https://outsourced-signin.pss-group.xyz/check-in-system/PSS_HB609/login" },
+  { name: "城市車旅全聯苓雅三多站", url: "https://outsourced-signin.pss-group.xyz/check-in-system/PSS_HA863/login" },
+  { name: "國軍高雄總醫院民眾停車場", url: "https://outsourced-signin.pss-group.xyz/check-in-system/PSS_IC0276/login" },
+  { name: "大義-全聯梓官中正站", url: "https://outsourced-signin.pss-group.xyz/check-in-system/PSS_HB273/login" },
+  { name: "城市車旅梓官中正二站", url: "https://outsourced-signin.pss-group.xyz/check-in-system/PSS_HB519/login" },
+  { name: "城市車旅全聯鳥松本館站", url: "https://outsourced-signin.pss-group.xyz/check-in-system/PSS_HB410/login" },
+  { name: "澄清會館停車場", url: "https://outsourced-signin.pss-group.xyz/check-in-system/PSS_KS0030/login" },
+  { name: "城市車旅永興站", url: "https://outsourced-signin.pss-group.xyz/check-in-system/PSS_HB250/login" },
+  { name: "高雄長庚-公園管制亭", url: "https://outsourced-signin.pss-group.xyz/check-in-system/PSS_IC0340/login" },
+  { name: "高雄長庚-兒醫", url: "https://outsourced-signin.pss-group.xyz/check-in-system/PSS_IC0432/login" },
+  { name: "高雄長庚-復健", url: "https://outsourced-signin.pss-group.xyz/check-in-system/PSS_IC0451/login" },
+  { name: "高雄長庚-質子", url: "https://outsourced-signin.pss-group.xyz/check-in-system/PSS_IC0639/login" },
+  { name: "高雄長庚-醫學平面", url: "https://outsourced-signin.pss-group.xyz/check-in-system/PSS_IC0703/login" },
+  { name: "城市車旅三亭攬勝", url: "https://outsourced-signin.pss-group.xyz/check-in-system/PSS_HA903/login" },
+  { name: "城市車旅七賢南台站", url: "https://outsourced-signin.pss-group.xyz/check-in-system/PSS_HB207/login" },
+  { name: "城市車旅七賢復興二站", url: "https://outsourced-signin.pss-group.xyz/check-in-system/PSS_HB376/login" },
+  { name: "城市車旅七賢復興站", url: "https://outsourced-signin.pss-group.xyz/check-in-system/PSS_HB187/login" },
+  { name: "城市車旅國泰中正站", url: "https://outsourced-signin.pss-group.xyz/check-in-system/PSS_B151/login" },
+  { name: "城市車旅新興八德站", url: "https://outsourced-signin.pss-group.xyz/check-in-system/PSS_HB476/login" },
+  { name: "城市車旅錦田復橫", url: "https://outsourced-signin.pss-group.xyz/check-in-system/PSS_HB475/login" },
+  { name: "城市車旅前金仁義三", url: "https://outsourced-signin.pss-group.xyz/check-in-system/PSS_HB621/login" },
+  { name: "城市車旅新興民生站", url: "https://outsourced-signin.pss-group.xyz/check-in-system/PSS_B117/login" },
+  { name: "城市車旅七賢復興三", url: "https://outsourced-signin.pss-group.xyz/check-in-system/PSS_HA923/login" },
+  { name: "前金仁義二", url: "https://outsourced-signin.pss-group.xyz/check-in-system/PSS_/login" },
+  { name: "大義全聯楠梓藍昌", url: "https://outsourced-signin.pss-group.xyz/check-in-system/PSS_IC0748/login" },
+  { name: "大義-全聯楠梓土庫站", url: "https://outsourced-signin.pss-group.xyz/check-in-system/PSS_HB271/login" },
+  { name: "城市車旅大學二十九站", url: "https://outsourced-signin.pss-group.xyz/check-in-system/PSS_HB336/login" },
+  { name: "城市車旅大學二十六站", url: "https://outsourced-signin.pss-group.xyz/check-in-system/PSS_HB538/login" },
+  { name: "城市車旅康達盛通新楠店", url: "https://outsourced-signin.pss-group.xyz/check-in-system/PSS_B149/login" },
+  { name: "城市車旅康達盛通楠梓店", url: "https://outsourced-signin.pss-group.xyz/check-in-system/PSS_B144/login" },
+  { name: "城市車旅高雄楠梓常順站", url: "https://outsourced-signin.pss-group.xyz/check-in-system/PSS_HB224/login" },
+  { name: "城市車旅楠梓三山站", url: "https://outsourced-signin.pss-group.xyz/check-in-system/PSS_HB228/login" },
+  { name: "城市車旅楠梓加昌站", url: "https://outsourced-signin.pss-group.xyz/check-in-system/PSS_HB223/login" },
+  { name: "城市車旅楠梓立民站", url: "https://outsourced-signin.pss-group.xyz/check-in-system/PSS_HB229/login" },
+  { name: "城市車旅楠梓安泰站", url: "https://outsourced-signin.pss-group.xyz/check-in-system/PSS_HB388/login" },
+  { name: "城市車旅楠梓青埔站", url: "https://outsourced-signin.pss-group.xyz/check-in-system/PSS_HB230/login" },
+  { name: "城市車旅楠梓後昌站", url: "https://outsourced-signin.pss-group.xyz/check-in-system/PSS_HB220/login" },
+  { name: "城市車旅楠梓常德站", url: "https://outsourced-signin.pss-group.xyz/check-in-system/PSS_HB225/login" },
+  { name: "城市車旅楠梓清豐站", url: "https://outsourced-signin.pss-group.xyz/check-in-system/PSS_HB219/login" },
+  { name: "城市車旅楠梓惠民站", url: "https://outsourced-signin.pss-group.xyz/check-in-system/PSS_HB226/login" },
+  { name: "城市車旅楠梓運動公園站", url: "https://outsourced-signin.pss-group.xyz/check-in-system/PSS_HB227/login" },
+  { name: "城市車旅楠梓樂群站", url: "https://outsourced-signin.pss-group.xyz/check-in-system/PSS_HB222/login" },
+  { name: "城市車旅R21都會公園站", url: "https://outsourced-signin.pss-group.xyz/check-in-system/PSS_HA916/login" },
+  { name: "智昌立體停車場", url: "https://outsourced-signin.pss-group.xyz/check-in-system/PSS_/login" },
+  { name: "城市車旅路竹中正站", url: "https://outsourced-signin.pss-group.xyz/check-in-system/PSS_HB471/login" },
+  { name: "城市車旅台鋼科大站", url: "https://outsourced-signin.pss-group.xyz/check-in-system/PSS_HA912/login" },
+  { name: "大義全聯高雄鼓山日昌站", url: "https://outsourced-signin.pss-group.xyz/check-in-system/PSS_IC0803/login" },
+  { name: "城市車旅全聯鼓山美術南站", url: "https://outsourced-signin.pss-group.xyz/check-in-system/PSS_HB397/login" },
+  { name: "城市車旅北壽山停車場", url: "https://outsourced-signin.pss-group.xyz/check-in-system/PSS_HB417/login" },
+  { name: "城市車旅左營果貿站", url: "https://outsourced-signin.pss-group.xyz/check-in-system/PSS_HB237/login" },
+  { name: "城市車旅交通局-河川站", url: "https://outsourced-signin.pss-group.xyz/check-in-system/PSS_HB531/login" },
+  { name: "城市車旅交通局-南鼓山", url: "https://outsourced-signin.pss-group.xyz/check-in-system/PSS_HB525/login" },
+  { name: "城市車旅交通局-哨船", url: "https://outsourced-signin.pss-group.xyz/check-in-system/PSS_HB529/login" },
+  { name: "城市車旅交通局-廣三站", url: "https://outsourced-signin.pss-group.xyz/check-in-system/PSS_HB527/login" },
+  { name: "城市車旅交通局-龍德站", url: "https://outsourced-signin.pss-group.xyz/check-in-system/PSS_HB530/login" },
+  { name: "城市車旅交通局-濱海站", url: "https://outsourced-signin.pss-group.xyz/check-in-system/PSS_HB528/login" },
+  { name: "城市車旅交通局-臨海二站", url: "https://outsourced-signin.pss-group.xyz/check-in-system/PSS_HB526/login" },
+  { name: "城市車旅西海岸大自然站", url: "https://outsourced-signin.pss-group.xyz/check-in-system/PSS_HB418/login" },
+  { name: "城市車旅高雄美術館", url: "https://outsourced-signin.pss-group.xyz/check-in-system/PSS_HB435/login" },
+  { name: "城市車旅鼓山魚市場站", url: "https://outsourced-signin.pss-group.xyz/check-in-system/PSS_HB390/login" },
+  { name: "城市車旅鼓山登山站", url: "https://outsourced-signin.pss-group.xyz/check-in-system/PSS_HB536/login" },
+  { name: "城市車旅鼓山鼓南站", url: "https://outsourced-signin.pss-group.xyz/check-in-system/PSS_HB373/login" },
+  { name: "城市車旅臨海一站", url: "https://outsourced-signin.pss-group.xyz/check-in-system/PSS_HB414/login" },
+  { name: "高雄林皇宮站", url: "https://outsourced-signin.pss-group.xyz/check-in-system/PSS_HB544/login" },
+  { name: "大義-全聯鼓山新疆", url: "https://outsourced-signin.pss-group.xyz/check-in-system/PSS_DH045/login" },
+  { name: "城市車旅九如銘傳站", url: "https://outsourced-signin.pss-group.xyz/check-in-system/PSS_HA893/login" },
+  { name: "鼓山馬卡", url: "https://outsourced-signin.pss-group.xyz/check-in-system/PSS_/login" },
+  { name: "九如內惟", url: "https://outsourced-signin.pss-group.xyz/check-in-system/PSS_/login" },
+  { name: "大義全聯鼓山裕誠站", url: "https://outsourced-signin.pss-group.xyz/check-in-system/PSS_DH067/login" },
+  { name: "城市車旅旗山延平站", url: "https://outsourced-signin.pss-group.xyz/check-in-system/PSS_HB416/login" },
+  { name: "城市車旅旗山醫院站", url: "https://outsourced-signin.pss-group.xyz/check-in-system/PSS_B026/login" },
+  { name: "旗山延平二站", url: "https://outsourced-signin.pss-group.xyz/check-in-system/PSS_HA825/login" },
+  { name: "大義全聯旗山中華站", url: "https://outsourced-signin.pss-group.xyz/check-in-system/PSS_DH069/login" },
+  { name: "大義-全聯旗津中洲站", url: "https://outsourced-signin.pss-group.xyz/check-in-system/PSS_HB282/login" },
+  { name: "大義-全聯鳳山武營站", url: "https://outsourced-signin.pss-group.xyz/check-in-system/PSS_HB298/login" },
+  { name: "大義-全聯鳳山海洋一站", url: "https://outsourced-signin.pss-group.xyz/check-in-system/PSS_HB283/login" },
+  { name: "大義-全聯鳳山鳳北站", url: "https://outsourced-signin.pss-group.xyz/check-in-system/PSS_HB215/login" },
+  { name: "大義-鳳山甲一二站", url: "https://outsourced-signin.pss-group.xyz/check-in-system/PSS_HB430/login" },
+  { name: "禾亭-龍成宮", url: "https://outsourced-signin.pss-group.xyz/check-in-system/PSS_HT030/login" },
+  { name: "禾亭鳳山nova", url: "https://outsourced-signin.pss-group.xyz/check-in-system/PSS_YA594/login" },
+  { name: "三多路停車場", url: "https://outsourced-signin.pss-group.xyz/check-in-system/PSS_KS0033/login" },
+  { name: "衛武營路邊停車(交通局)(收據)", url: "https://outsourced-signin.pss-group.xyz/check-in-system/PSS_路邊停車/login" },
+  { name: "輜汽路停車場", url: "https://outsourced-signin.pss-group.xyz/check-in-system/PSS_KS0034/login" },
+  { name: "大全聯鳳山站", url: "https://outsourced-signin.pss-group.xyz/check-in-system/PSS_IC0388/login" },
+  { name: "城市車旅竹子腳站", url: "https://outsourced-signin.pss-group.xyz/check-in-system/PSS_HB242/login" },
+  { name: "城市車旅康達盛通五甲店", url: "https://outsourced-signin.pss-group.xyz/check-in-system/PSS_B168/login" },
+  { name: "城市車旅康達盛通鳳山站", url: "https://outsourced-signin.pss-group.xyz/check-in-system/PSS_B176/login" },
+  { name: "城市車旅高雄鳳山甲一站", url: "https://outsourced-signin.pss-group.xyz/check-in-system/PSS_B109/login" },
+  { name: "城市車旅龍成二站", url: "https://outsourced-signin.pss-group.xyz/check-in-system/PSS_HB564/login" },
+  { name: "城市車旅龍成站", url: "https://outsourced-signin.pss-group.xyz/check-in-system/PSS_HB461/login" },
+  { name: "城市車旅東尼羽球鳳山站", url: "https://outsourced-signin.pss-group.xyz/check-in-system/PSS_HA799/login" },
+
+  { name: "城市車旅鳳山鳳松站", url: "https://outsourced-signin.pss-group.xyz/check-in-system/PSS_HA949/login" },
+  { name: "高捷鳳山西站", url: "https://outsourced-signin.pss-group.xyz/check-in-system/PSS_/login" },
+  { name: "鳳山杏永醫院站", url: "https://outsourced-signin.pss-group.xyz/check-in-system/PSS_/login" },
+  { name: "城市車旅高捷青埔站", url: "https://outsourced-signin.pss-group.xyz/check-in-system/PSS_B074/login" },
+  { name: "城市車旅高捷橋頭火車站", url: "https://outsourced-signin.pss-group.xyz/check-in-system/PSS_B075/login" },
+  { name: "城市車旅橋頭甲昌站", url: "https://outsourced-signin.pss-group.xyz/check-in-system/PSS_HB537/login" },
+  { name: "中欣橋頭站", url: "https://outsourced-signin.pss-group.xyz/check-in-system/PSS_/login" },
+  { name: "城市車旅高師大燕巢站", url: "https://outsourced-signin.pss-group.xyz/check-in-system/PSS_HB588/login" },
+  { name: "光榮(純月租)", url: "https://outsourced-signin.pss-group.xyz/check-in-system/PSS_純月租/login" },
+  { name: "城市車旅鹽埕五福站", url: "https://outsourced-signin.pss-group.xyz/check-in-system/PSS_HB566/login" },
+  { name: "城市車旅鹽埕大勇站", url: "https://outsourced-signin.pss-group.xyz/check-in-system/PSS_HA899/login" },
+  { name: "大義-全聯屏東九如九里站", url: "https://outsourced-signin.pss-group.xyz/check-in-system/PSS_HB291/login" },
+  { name: "城市車旅全聯屏東內埔勝光站", url: "https://outsourced-signin.pss-group.xyz/check-in-system/PSS_HB297/login" },
+  { name: "城市車旅全聯屏東內埔勝光站(翻版)", url: "https://outsourced-signin.pss-group.xyz/check-in-system/PSS_HB297A/login" },
+  { name: "城市車旅水門轉運站(大車)", url: "https://outsourced-signin.pss-group.xyz/check-in-system/PSS_HB539A/login" },
+  { name: "城市車旅水門轉運站(小車)", url: "https://outsourced-signin.pss-group.xyz/check-in-system/PSS_HB539/login" },
+  { name: "城市車旅東港成功站", url: "https://outsourced-signin.pss-group.xyz/check-in-system/PSS_B158/login" },
+  { name: "城市車旅東港新學站", url: "https://outsourced-signin.pss-group.xyz/check-in-system/PSS_B159/login" },
+  { name: "城市車旅東港立體停車場", url: "https://outsourced-signin.pss-group.xyz/check-in-system/PSS_HB052/login" },
+  { name: "城市車旅東港明智站", url: "https://outsourced-signin.pss-group.xyz/check-in-system/PSS_HB450/login" },
+  { name: "城市車旅東港新生站", url: "https://outsourced-signin.pss-group.xyz/check-in-system/PSS_IC0440/login" },
+  { name: "城市車旅東港輔英站", url: "https://outsourced-signin.pss-group.xyz/check-in-system/PSS_HA895/login" },
+  { name: "長治郵局(純月租)", url: "https://outsourced-signin.pss-group.xyz/check-in-system/PSS_純月租/login" },
+  { name: "大義-全聯屏東中正站", url: "https://outsourced-signin.pss-group.xyz/check-in-system/PSS_HB290/login" },
+  { name: "大義-全聯屏東自由站", url: "https://outsourced-signin.pss-group.xyz/check-in-system/PSS_HB393/login" },
+  { name: "大義-全聯屏東萬年站", url: "https://outsourced-signin.pss-group.xyz/check-in-system/PSS_HB288/login" },
+  { name: "大義-屏東民權二站", url: "https://outsourced-signin.pss-group.xyz/check-in-system/PSS_HB365/login" },
+  { name: "屏東廣興(純月租)", url: "https://outsourced-signin.pss-group.xyz/check-in-system/PSS_純月租/login" },
+  { name: "禾亭-屏東中山站", url: "https://outsourced-signin.pss-group.xyz/check-in-system/PSS_IC0843/login" },
+  { name: "城市車旅林森郵局站", url: "https://outsourced-signin.pss-group.xyz/check-in-system/PSS_B160/login" },
+  { name: "城市車旅屏東大連站", url: "https://outsourced-signin.pss-group.xyz/check-in-system/PSS_HB360/login" },
+  { name: "城市車旅屏東民權站", url: "https://outsourced-signin.pss-group.xyz/check-in-system/PSS_HB350/login" },
+  { name: "城市車旅屏東成功站", url: "https://outsourced-signin.pss-group.xyz/check-in-system/PSS_HB419/login" },
+  { name: "城市車旅屏東自由站", url: "https://outsourced-signin.pss-group.xyz/check-in-system/PSS_B142/login" },
+  { name: "城市車旅屏東長春站", url: "https://outsourced-signin.pss-group.xyz/check-in-system/PSS_HB459/login" },
+  { name: "城市車旅屏東華正站", url: "https://outsourced-signin.pss-group.xyz/check-in-system/PSS_HB561/login" },
+  { name: "城市車旅屏東廣勝站", url: "https://outsourced-signin.pss-group.xyz/check-in-system/PSS_HB508/login" },
+  { name: "城市車旅康是美屏美站", url: "https://outsourced-signin.pss-group.xyz/check-in-system/PSS_HB408/login" },
+  { name: "屏東永吉(純月租)", url: "https://outsourced-signin.pss-group.xyz/check-in-system/PSS_純月租/login" },
+  { name: "屏東榮民總醫院(月租專用)", url: "https://outsourced-signin.pss-group.xyz/check-in-system/PSS_IC0453B/login" },
+  { name: "屏東榮民總醫院停車場", url: "https://outsourced-signin.pss-group.xyz/check-in-system/PSS_IC0453/login" },
+  { name: "屏東榮民總醫院宿舍", url: "https://outsourced-signin.pss-group.xyz/check-in-system/PSS_IC0480/login" },
+  { name: "屏東榮民總醫院宿舍平面(月租專用)", url: "https://outsourced-signin.pss-group.xyz/check-in-system/PSS_IC0480A/login" },
+  { name: "屏東榮民總醫院醫療地下室", url: "https://outsourced-signin.pss-group.xyz/check-in-system/PSS_IC0453A/login" },
+  { name: "城市車旅康達盛通屏東店", url: "https://outsourced-signin.pss-group.xyz/check-in-system/PSS_B127/login" },
+  { name: "城市車旅康達盛通新屏站", url: "https://outsourced-signin.pss-group.xyz/check-in-system/PSS_B126/login" },
+  { name: "城市車旅屏東青島街停車場", url: "https://outsourced-signin.pss-group.xyz/check-in-system/PSS_HB603/login" },
+  { name: "城市車旅屏東南京站", url: "https://outsourced-signin.pss-group.xyz/check-in-system/PSS_HA969/login" },
+  { name: "大義全聯屏東公園站", url: "https://outsourced-signin.pss-group.xyz/check-in-system/PSS_DH073/login" },
+  { name: "屏東洛陽站", url: "https://outsourced-signin.pss-group.xyz/check-in-system/PSS_/login" },
+  { name: "城市車旅恆春南門站", url: "https://outsourced-signin.pss-group.xyz/check-in-system/PSS_HB595/login" },
+  { name: "恆春郵局(純月租)HB355B", url: "https://outsourced-signin.pss-group.xyz/check-in-system/PSS_純月租/login" },
+  { name: "城市車旅恆春南門二站", url: "https://outsourced-signin.pss-group.xyz/check-in-system/PSS_HA847/login" },
+  { name: "城市車旅萬丹市場停車場", url: "https://outsourced-signin.pss-group.xyz/check-in-system/PSS_HB604/login" },
+  { name: "大義-全聯潮州公園站", url: "https://outsourced-signin.pss-group.xyz/check-in-system/PSS_HB262/login" },
+  { name: "城市車旅潮州日式文化園區站", url: "https://outsourced-signin.pss-group.xyz/check-in-system/PSS_HB552/login" },
+  { name: "城市車旅潮州世界", url: "https://outsourced-signin.pss-group.xyz/check-in-system/PSS_HB568/login" },
+  { name: "城市車旅便利購潮州光春站", url: "https://outsourced-signin.pss-group.xyz/check-in-system/PSS_HB577/login" },
+  { name: "潮州三共里(純月租)", url: "https://outsourced-signin.pss-group.xyz/check-in-system/PSS_純月租/login" },
+  { name: "城市車旅鹽埔郵局站", url: "https://outsourced-signin.pss-group.xyz/check-in-system/PSS_HB355/login" },
+  { name: "大義-全聯台東更生站", url: "https://outsourced-signin.pss-group.xyz/check-in-system/PSS_HB346/login" },
+  { name: "大義-全聯台東新生站", url: "https://outsourced-signin.pss-group.xyz/check-in-system/PSS_HB334/login" },
+  { name: "城市車旅台東鄭州站", url: "https://outsourced-signin.pss-group.xyz/check-in-system/PSS_HB391/login" },
+  { name: "城市車旅台東醫院站", url: "https://outsourced-signin.pss-group.xyz/check-in-system/PSS_HB194/login" },
+  { name: "城市車旅全聯台東中山站", url: "https://outsourced-signin.pss-group.xyz/check-in-system/PSS_HB319/login" },
+  { name: "城市車旅全聯台東漢陽站", url: "https://outsourced-signin.pss-group.xyz/check-in-system/PSS_HB345/login" },
+  { name: "城市車旅臺東新生地下停車場", url: "https://outsourced-signin.pss-group.xyz/check-in-system/PSS_HB469/login" },
+  { name: "大義-大全聯台東", url: "https://outsourced-signin.pss-group.xyz/check-in-system/PSS_DH046/login" },
+  { name: "台東火車站A區", url: "https://outsourced-signin.pss-group.xyz/check-in-system/PSS_HA834/login" },
+  { name: "台東火車站B區", url: "https://outsourced-signin.pss-group.xyz/check-in-system/PSS_HA835/login" },
+  { name: "台東火車站C區", url: "https://outsourced-signin.pss-group.xyz/check-in-system/PSS_HA836/login" },
+  { name: "台東火車站D區", url: "https://outsourced-signin.pss-group.xyz/check-in-system/PSS_HA837/login" },
+  { name: "台東波浪屋", url: "https://outsourced-signin.pss-group.xyz/check-in-system/PSS_HA838/login" },
+  { name: "台東博愛", url: "https://outsourced-signin.pss-group.xyz/check-in-system/PSS_HA839/login" },
+  { name: "台東轉運站", url: "https://outsourced-signin.pss-group.xyz/check-in-system/PSS_HA840/login" },
+  { name: "台東光明", url: "https://outsourced-signin.pss-group.xyz/check-in-system/PSS_HA841/login" },
+  { name: "台東南京", url: "https://outsourced-signin.pss-group.xyz/check-in-system/PSS_HA842/login" },
+  { name: "台東體育場", url: "https://outsourced-signin.pss-group.xyz/check-in-system/PSS_HA843/login" },
+  { name: "台東柳州街", url: "https://outsourced-signin.pss-group.xyz/check-in-system/PSS_HA844/login" },
+  { name: "台東東海", url: "https://outsourced-signin.pss-group.xyz/check-in-system/PSS_HA845/login" },
+  { name: "台東傳廣", url: "https://outsourced-signin.pss-group.xyz/check-in-system/PSS_HA846/login" },
+  { name: "大義-全聯池上中正", url: "https://outsourced-signin.pss-group.xyz/check-in-system/PSS_HB451/login" }
+  ];
+
+  // 讀取本地釘選紀錄（預設海安站）
+  let favorites = [];
+  try {
+    favorites = JSON.parse(localStorage.getItem("FAV_IDS")) || [1];
+  } catch(e) {
+    favorites = [1];
+  }
+
+  function toggleFav(id) {
+    const idx = favorites.indexOf(id);
+    if (idx > -1) {
+      favorites.splice(idx, 1);
+    } else {
+      favorites.push(id);
+    }
+    localStorage.setItem("FAV_IDS", JSON.stringify(favorites));
+    render();
+  }
+
+  function buildRow(item, isFav) {
+    const li = document.createElement("li");
+    li.className = "list-item";
+
+    const left = document.createElement("div");
+    left.className = "item-info";
+
+    const star = document.createElement("button");
+    star.className = "star-btn" + (isFav ? " active" : "");
+    star.innerHTML = "★";
+    star.onclick = function() { toggleFav(item.id); };
+
+    const text = document.createElement("span");
+    text.className = "item-text";
+    text.textContent = item.name;
+
+    left.appendChild(star);
+    left.appendChild(text);
+
+    const btn = document.createElement("a");
+    btn.className = "btn-go";
+    btn.href = item.url;
+    btn.target = "_blank";
+    btn.textContent = "前往點車位";
+
+    li.appendChild(left);
+    li.appendChild(btn);
+    return li;
+  }
+
+  function render() {
+    const kw = (document.getElementById("searchInput").value || "").trim().toLowerCase();
+    const favUl = document.getElementById("favoriteList");
+    const allUl = document.getElementById("allList");
+
+    favUl.innerHTML = "";
+    allUl.innerHTML = "";
+
+    // 1. 渲染我的最愛
+    const favItems = parkingData.filter(item => favorites.includes(item.id) && item.name.toLowerCase().includes(kw));
+    if (favorites.length === 0) {
+      favUl.innerHTML = `<li class="empty-tip">尚未釘選任何常用場地，點擊下方 ★ 即可加入</li>`;
+    } else if (favItems.length === 0) {
+      favUl.innerHTML = `<li class="empty-tip">常用場地中無相符資料</li>`;
+    } else {
+      favItems.forEach(item => favUl.appendChild(buildRow(item, true)));
+    }
+
+    // 2. 渲染全部場地
+    const allItems = parkingData.filter(item => item.name.toLowerCase().includes(kw));
+    if (allItems.length === 0) {
+      allUl.innerHTML = `<li class="empty-tip">查無相符場地</li>`;
+    } else {
+      allItems.forEach(item => {
+        const isFav = favorites.includes(item.id);
+        allUl.appendChild(buildRow(item, isFav));
+      });
+    }
+  }
+
+  window.onload = function() {
+    document.getElementById("searchInput").oninput = render;
+    render();
+  };
+</script>
+</body>
+</html>
